@@ -1,0 +1,245 @@
+cases:
+  - name: edition_2023_defaults_pass_all_editions_rules
+    files:
+      acme/v1/modern.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum Status {
+          STATUS_UNSPECIFIED = 0;
+        }
+
+        message Child {
+          string label = 1;
+        }
+
+        message Parent {
+          string id = 1;
+          Child child = 2;
+          map<string, string> attrs = 3;
+          bytes raw = 4;
+        }
+  - name: implicit_proto2_and_proto3_fail_editions_rules
+    rules:
+      - SYNTAX_SPECIFIED
+      - EDITION_REQUIRED
+    files:
+      acme/v1/implicit.proto: |
+        package acme.v1;
+        message Implicit {
+          optional string id = 1;
+        }
+      acme/v1/p3.proto: |
+        syntax = "proto3";
+        package acme.v1;
+        message P3 {
+          string id = 1;
+        }
+    want:
+      - rule: SYNTAX_SPECIFIED
+        path: acme/v1/implicit.proto
+        line: 1
+        message: file acme/v1/implicit.proto must explicitly declare an edition or syntax
+      - rule: EDITION_REQUIRED
+        path: acme/v1/implicit.proto
+        line: 1
+        message: file acme/v1/implicit.proto must use Protobuf edition 2023 or newer
+      - rule: EDITION_REQUIRED
+        path: acme/v1/p3.proto
+        line: 1
+        message: file acme/v1/p3.proto must use Protobuf edition 2023 or newer
+  - name: min_edition_2024_rejects_2023_and_accepts_2024
+    rules:
+      - EDITION_REQUIRED
+    params:
+      EDITION_REQUIRED:
+        min_edition: "2024"
+    files:
+      acme/v1/e2023.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Old {}
+      acme/v1/e2024.proto: |
+        edition = "2024";
+        package acme.v1;
+        message New {}
+    want:
+      - rule: EDITION_REQUIRED
+        path: acme/v1/e2023.proto
+        line: 1
+        message: file acme/v1/e2023.proto must use Protobuf edition 2024 or newer
+  - name: invalid_min_edition_fails_closed_with_diagnostic
+    rules:
+      - EDITION_REQUIRED
+    params:
+      EDITION_REQUIRED:
+        min_edition: "2099"
+    files:
+      acme/v1/e2023.proto: |
+        edition = "2023";
+        package acme.v1;
+        message M {}
+    want:
+      - rule: EDITION_REQUIRED
+        path: acme/v1/e2023.proto
+        line: 1
+        message: invalid min_edition parameter 2099 (expected 2023, 2024, or 2026)
+  - name: legacy_feature_overrides_detected_including_maps
+    files:
+      acme/v1/legacy_features.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum ClosedEnum {
+          option features.enum_type = CLOSED;
+          option features.json_format = LEGACY_BEST_EFFORT;
+          CLOSED_ENUM_UNSPECIFIED = 0;
+        }
+
+        message LegacyMsg {
+          option features.json_format = LEGACY_BEST_EFFORT;
+          message Inner {}
+          string req = 1 [features.field_presence = LEGACY_REQUIRED];
+          Inner grp = 2 [features.message_encoding = DELIMITED];
+          string lax = 3 [features.utf8_validation = NONE];
+          map<string, string> lax_map = 4 [features.utf8_validation = NONE];
+        }
+    want:
+      - rule: ENUM_OPEN
+        path: acme/v1/legacy_features.proto
+        line: 4
+        message: enum ClosedEnum must use OPEN enum_type for forward compatibility
+      - rule: ENUM_JSON_FORMAT_ALLOW
+        path: acme/v1/legacy_features.proto
+        line: 4
+        message: enum ClosedEnum must use ALLOW json_format
+      - rule: MESSAGE_JSON_FORMAT_ALLOW
+        path: acme/v1/legacy_features.proto
+        line: 10
+        message: message LegacyMsg must use ALLOW json_format
+      - rule: MESSAGE_JSON_FORMAT_ALLOW
+        path: acme/v1/legacy_features.proto
+        line: 12
+        message: message Inner must use ALLOW json_format
+      - rule: FIELD_NO_LEGACY_REQUIRED
+        path: acme/v1/legacy_features.proto
+        line: 13
+        message: field req must not use LEGACY_REQUIRED field presence
+      - rule: FIELD_NO_DELIMITED_ENCODING
+        path: acme/v1/legacy_features.proto
+        line: 14
+        message: field grp must not use DELIMITED message encoding (groups)
+      - rule: STRING_UTF8_VERIFY
+        path: acme/v1/legacy_features.proto
+        line: 15
+        message: string field lax must use VERIFY utf8_validation
+      - rule: STRING_UTF8_VERIFY
+        path: acme/v1/legacy_features.proto
+        line: 16
+        message: string field lax_map must use VERIFY utf8_validation
+  - name: proto2_group_and_required_and_closed_enum_caught
+    rules:
+      - FIELD_NO_LEGACY_REQUIRED
+      - FIELD_NO_DELIMITED_ENCODING
+      - ENUM_OPEN
+      - STRING_UTF8_VERIFY
+      - MESSAGE_JSON_FORMAT_ALLOW
+      - ENUM_JSON_FORMAT_ALLOW
+    files:
+      acme/v1/p2.proto: |
+        syntax = "proto2";
+        package acme.v1;
+
+        enum P2Enum {
+          P2_ENUM_UNSPECIFIED = 0;
+        }
+
+        message P2Msg {
+          required string id = 1;
+          optional group Item = 2 {
+            optional int32 count = 3;
+          }
+        }
+    want:
+      - rule: ENUM_OPEN
+        path: acme/v1/p2.proto
+        line: 4
+        message: enum P2Enum must use OPEN enum_type for forward compatibility
+      - rule: ENUM_JSON_FORMAT_ALLOW
+        path: acme/v1/p2.proto
+        line: 4
+        message: enum P2Enum must use ALLOW json_format
+      - rule: MESSAGE_JSON_FORMAT_ALLOW
+        path: acme/v1/p2.proto
+        line: 8
+        message: message P2Msg must use ALLOW json_format
+      - rule: FIELD_NO_LEGACY_REQUIRED
+        path: acme/v1/p2.proto
+        line: 9
+        message: field id must not use LEGACY_REQUIRED field presence
+      - rule: STRING_UTF8_VERIFY
+        path: acme/v1/p2.proto
+        line: 9
+        message: string field id must use VERIFY utf8_validation
+      - rule: MESSAGE_JSON_FORMAT_ALLOW
+        path: acme/v1/p2.proto
+        line: 10
+        message: message Item must use ALLOW json_format
+      - rule: FIELD_NO_DELIMITED_ENCODING
+        path: acme/v1/p2.proto
+        line: 10
+        message: field item must not use DELIMITED message encoding (groups)
+  - name: min_edition_2026_rejects_2024_and_accepts_2026
+    rules:
+      - EDITION_REQUIRED
+    params:
+      EDITION_REQUIRED:
+        min_edition: "2026"
+    files:
+      acme/v1/e2024.proto: |
+        edition = "2024";
+        package acme.v1;
+        message Old {}
+      acme/v1/e2026.proto: |
+        edition = "2026";
+        package acme.v1;
+        message New {}
+    want:
+      - rule: EDITION_REQUIRED
+        path: acme/v1/e2024.proto
+        line: 1
+        message: file acme/v1/e2024.proto must use Protobuf edition 2026 or newer
+  - name: map_utf8_validation_checks_string_key_or_value_and_skips_bytes
+    rules:
+      - STRING_UTF8_VERIFY
+    files:
+      acme/v1/maps_field.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        message FieldHolder {
+          map<string, int32> bad_key = 1 [features.utf8_validation = NONE];
+          map<int32, string> bad_val = 2 [features.utf8_validation = NONE];
+        }
+      acme/v1/maps_inherited.proto: |
+        edition = "2023";
+        package acme.v1;
+        option features.utf8_validation = NONE;
+
+        message InheritedHolder {
+          map<string, int32> bad_key = 1;
+          map<int32, bytes> ok_bytes = 2;
+        }
+    want:
+      - rule: STRING_UTF8_VERIFY
+        path: acme/v1/maps_field.proto
+        line: 5
+        message: string field bad_key must use VERIFY utf8_validation
+      - rule: STRING_UTF8_VERIFY
+        path: acme/v1/maps_field.proto
+        line: 6
+        message: string field bad_val must use VERIFY utf8_validation
+      - rule: STRING_UTF8_VERIFY
+        path: acme/v1/maps_inherited.proto
+        line: 6
+        message: string field bad_key must use VERIFY utf8_validation

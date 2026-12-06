@@ -1,0 +1,530 @@
+cases:
+  - name: unchanged_fields_pass_all_rules
+    old_files:
+      acme/v1/item.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum State {
+          STATE_UNSPECIFIED = 0;
+        }
+        message Item {
+          string id = 1;
+          int32 count = 2 [default = 1];
+          repeated string tags = 3;
+          map<string, int32> labels = 4;
+          oneof source {
+            string url = 5;
+          }
+          State state = 6;
+        }
+    new_files:
+      acme/v1/item.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum State {
+          STATE_UNSPECIFIED = 0;
+        }
+        message Item {
+          string id = 1;
+          int32 count = 2 [default = 1];
+          repeated string tags = 3;
+          map<string, int32> labels = 4;
+          oneof source {
+            string url = 5;
+          }
+          State state = 6;
+        }
+  - name: proto3_to_edition_2023_equivalent_features_pass_all_rules
+    old_files:
+      acme/v1/item.proto: |
+        syntax = "proto3";
+        package acme.v1;
+        message Sub {}
+        message Item {
+          string implicit_s = 1;
+          optional string explicit_s = 2;
+          Sub sub = 3;
+          repeated int32 nums = 4;
+          map<string, string> kvs = 5;
+        }
+    new_files:
+      acme/v1/item.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Sub {}
+        message Item {
+          string implicit_s = 1 [features.field_presence = IMPLICIT];
+          string explicit_s = 2;
+          Sub sub = 3;
+          repeated int32 nums = 4;
+          map<string, string> kvs = 5;
+        }
+  - name: wire_and_json_type_compatibility_tiers
+    rules:
+      - FIELD_SAME_TYPE
+      - FIELD_WIRE_COMPATIBLE_TYPE
+      - FIELD_WIRE_JSON_COMPATIBLE_TYPE
+    old_files:
+      acme/v1/types.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Types {
+          int32 a = 1;
+          int32 b = 2;
+          string c = 3;
+          bytes d = 4;
+          sint32 e = 5;
+          fixed32 f = 6;
+          int32 g = 7;
+        }
+    new_files:
+      acme/v1/types.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Types {
+          uint32 a = 1;
+          int64 b = 2;
+          bytes c = 3;
+          string d = 4;
+          sint64 e = 5;
+          sfixed32 f = 6;
+          string g = 7;
+        }
+    want:
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/types.proto
+        line: 4
+        message: field acme.v1.Types.a changed type
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/types.proto
+        line: 5
+        message: field acme.v1.Types.b changed type
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/types.proto
+        line: 5
+        message: field acme.v1.Types.b changed type beyond JSON compatibility
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/types.proto
+        line: 6
+        message: field acme.v1.Types.c changed type
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/types.proto
+        line: 6
+        message: field acme.v1.Types.c changed type beyond JSON compatibility
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/types.proto
+        line: 7
+        message: field acme.v1.Types.d changed type
+      - rule: FIELD_WIRE_COMPATIBLE_TYPE
+        path: acme/v1/types.proto
+        line: 7
+        message: field acme.v1.Types.d changed type beyond binary wire compatibility
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/types.proto
+        line: 7
+        message: field acme.v1.Types.d changed type beyond JSON compatibility
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/types.proto
+        line: 8
+        message: field acme.v1.Types.e changed type
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/types.proto
+        line: 8
+        message: field acme.v1.Types.e changed type beyond JSON compatibility
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/types.proto
+        line: 9
+        message: field acme.v1.Types.f changed type
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/types.proto
+        line: 10
+        message: field acme.v1.Types.g changed type
+      - rule: FIELD_WIRE_COMPATIBLE_TYPE
+        path: acme/v1/types.proto
+        line: 10
+        message: field acme.v1.Types.g changed type beyond binary wire compatibility
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/types.proto
+        line: 10
+        message: field acme.v1.Types.g changed type beyond JSON compatibility
+  - name: map_to_repeated_entry_is_wire_compatible_only
+    rules:
+      - FIELD_SAME_TYPE
+      - FIELD_SAME_CARDINALITY
+      - FIELD_WIRE_COMPATIBLE_TYPE
+      - FIELD_WIRE_COMPATIBLE_CARDINALITY
+      - FIELD_WIRE_JSON_COMPATIBLE_TYPE
+      - FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
+    old_files:
+      acme/v1/maps.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Holder {
+          map<string, int32> pairs = 1;
+        }
+    new_files:
+      acme/v1/maps.proto: |
+        edition = "2023";
+        package acme.v1;
+        message PairEntry {
+          string key = 1;
+          uint32 value = 2;
+        }
+        message Holder {
+          repeated PairEntry pairs = 1;
+        }
+    want:
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/maps.proto
+        line: 8
+        message: field acme.v1.Holder.pairs changed type
+      - rule: FIELD_SAME_CARDINALITY
+        path: acme/v1/maps.proto
+        line: 8
+        message: field acme.v1.Holder.pairs changed cardinality from map to repeated
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/maps.proto
+        line: 8
+        message: field acme.v1.Holder.pairs changed type beyond JSON compatibility
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
+        path: acme/v1/maps.proto
+        line: 8
+        message: field acme.v1.Holder.pairs changed cardinality from map to repeated (JSON-incompatible)
+  - name: repeated_entry_to_map_is_wire_compatible_only
+    rules:
+      - FIELD_WIRE_COMPATIBLE_TYPE
+      - FIELD_WIRE_COMPATIBLE_CARDINALITY
+      - FIELD_WIRE_JSON_COMPATIBLE_TYPE
+      - FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
+    old_files:
+      acme/v1/maps.proto: |
+        edition = "2023";
+        package acme.v1;
+        message PairEntry {
+          string key = 1;
+          int32 value = 2;
+        }
+        message Holder {
+          repeated PairEntry pairs = 1;
+        }
+    new_files:
+      acme/v1/maps.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Holder {
+          map<string, int64> pairs = 1;
+        }
+    want:
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/maps.proto
+        line: 4
+        message: field acme.v1.Holder.pairs changed type beyond JSON compatibility
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
+        path: acme/v1/maps.proto
+        line: 4
+        message: field acme.v1.Holder.pairs changed cardinality from repeated to map (JSON-incompatible)
+  - name: delimited_vs_length_prefixed_breaks_all_tiers
+    rules:
+      - FIELD_SAME_TYPE
+      - FIELD_WIRE_COMPATIBLE_TYPE
+      - FIELD_WIRE_JSON_COMPATIBLE_TYPE
+    old_files:
+      acme/v1/enc.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Inner {}
+        message Outer {
+          Inner inner = 1;
+        }
+    new_files:
+      acme/v1/enc.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Inner {}
+        message Outer {
+          Inner inner = 1 [features.message_encoding = DELIMITED];
+        }
+    want:
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/enc.proto
+        line: 5
+        message: field acme.v1.Outer.inner changed type
+      - rule: FIELD_WIRE_COMPATIBLE_TYPE
+        path: acme/v1/enc.proto
+        line: 5
+        message: field acme.v1.Outer.inner changed type beyond binary wire compatibility
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/enc.proto
+        line: 5
+        message: field acme.v1.Outer.inner changed type beyond JSON compatibility
+  - name: name_json_name_cardinality_oneof_default_and_utf8_changes
+    rules:
+      - FIELD_SAME_NAME
+      - FIELD_SAME_JSON_NAME
+      - FIELD_SAME_CARDINALITY
+      - FIELD_WIRE_COMPATIBLE_CARDINALITY
+      - FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
+      - FIELD_SAME_ONEOF
+      - FIELD_SAME_DEFAULT
+      - FIELD_SAME_UTF8_VALIDATION
+    old_files:
+      acme/v1/item.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Item {
+          string old_name = 1 [json_name = "stableJson"];
+          string keep_name = 2 [json_name = "oldJson"];
+          string explicit_f = 3;
+          string singular_f = 4;
+          string moved = 5;
+          int32 def_val = 6 [default = 1];
+          string utf8_f = 7;
+        }
+    new_files:
+      acme/v1/item.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Item {
+          string new_name = 1 [json_name = "stableJson"];
+          string keep_name = 2 [json_name = "newJson"];
+          string explicit_f = 3 [features.field_presence = IMPLICIT];
+          repeated string singular_f = 4;
+          oneof bucket {
+            string moved = 5;
+          }
+          int32 def_val = 6 [default = 2];
+          string utf8_f = 7 [features.utf8_validation = NONE];
+        }
+    want:
+      - rule: FIELD_SAME_NAME
+        path: acme/v1/item.proto
+        line: 4
+        message: field acme.v1.Item.old_name (#1) changed name to new_name
+      - rule: FIELD_SAME_JSON_NAME
+        path: acme/v1/item.proto
+        line: 5
+        message: field acme.v1.Item.keep_name changed json_name from oldJson to newJson
+      - rule: FIELD_SAME_CARDINALITY
+        path: acme/v1/item.proto
+        line: 6
+        message: field acme.v1.Item.explicit_f changed cardinality from explicit to implicit
+      - rule: FIELD_SAME_CARDINALITY
+        path: acme/v1/item.proto
+        line: 7
+        message: field acme.v1.Item.singular_f changed cardinality from explicit to repeated
+      - rule: FIELD_WIRE_COMPATIBLE_CARDINALITY
+        path: acme/v1/item.proto
+        line: 7
+        message: field acme.v1.Item.singular_f changed cardinality from explicit to repeated (wire-incompatible)
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
+        path: acme/v1/item.proto
+        line: 7
+        message: field acme.v1.Item.singular_f changed cardinality from explicit to repeated (JSON-incompatible)
+      - rule: FIELD_SAME_ONEOF
+        path: acme/v1/item.proto
+        line: 9
+        message: field acme.v1.Item.moved moved into, out of, or between oneofs
+      - rule: FIELD_SAME_DEFAULT
+        path: acme/v1/item.proto
+        line: 11
+        message: field acme.v1.Item.def_val changed default value from 1 to 2
+      - rule: FIELD_SAME_UTF8_VALIDATION
+        path: acme/v1/item.proto
+        line: 12
+        message: field acme.v1.Item.utf8_f changed utf8_validation feature
+  - name: ignore_unstable_packages_skips_alpha_field_break
+    rules:
+      - FIELD_SAME_TYPE
+      - FIELD_WIRE_COMPATIBLE_TYPE
+    params:
+      FIELD_SAME_TYPE:
+        ignore_unstable_packages: true
+      FIELD_WIRE_COMPATIBLE_TYPE:
+        ignore_unstable_packages: true
+    old_files:
+      acme/v1alpha1/item.proto: |
+        edition = "2023";
+        package acme.v1alpha1;
+        message Item {
+          int32 x = 1;
+        }
+    new_files:
+      acme/v1alpha1/item.proto: |
+        edition = "2023";
+        package acme.v1alpha1;
+        message Item {
+          string x = 1;
+        }
+  - name: enum_type_migration_map_entries_and_legacy_required_boundaries
+    rules:
+      - FIELD_SAME_TYPE
+      - FIELD_WIRE_COMPATIBLE_TYPE
+      - FIELD_WIRE_JSON_COMPATIBLE_TYPE
+      - FIELD_SAME_CARDINALITY
+      - FIELD_WIRE_COMPATIBLE_CARDINALITY
+      - FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
+      - FIELD_SAME_UTF8_VALIDATION
+    old_files:
+      acme/v1/edge.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "acme/v1/other.proto";
+        message ExtraEntry {
+          string key = 1;
+          int32 value = 2;
+          string extra = 3;
+        }
+        message Edge {
+          Mode compatible_enum = 1;
+          DropVal incompatible_enum = 2;
+          map<int32, string> widened_map = 3;
+          repeated ExtraEntry extra_to_map = 4;
+          map<string, int32> map_to_extra = 5;
+          string explicit_to_req = 6;
+          map<string, string> map_utf8 = 7;
+        }
+      acme/v1/other.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum Mode {
+          MODE_UNSPECIFIED = 0;
+          MODE_FAST = 1;
+        }
+        enum DropVal {
+          DROP_VAL_UNSPECIFIED = 0;
+          DROP_VAL_OLD = 1;
+        }
+    new_files:
+      acme/v1/edge.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "acme/v1/moved.proto";
+        message NewExtraEntry {
+          string key = 1;
+          int32 value = 2;
+          string extra = 3;
+        }
+        message Edge {
+          acme.v1.sub.Mode compatible_enum = 1;
+          acme.v1.sub.DropVal incompatible_enum = 2;
+          map<int64, bytes> widened_map = 3;
+          map<string, int32> extra_to_map = 4;
+          repeated NewExtraEntry map_to_extra = 5;
+          string explicit_to_req = 6 [features.field_presence = LEGACY_REQUIRED];
+          map<string, string> map_utf8 = 7 [features.utf8_validation = NONE];
+        }
+      acme/v1/moved.proto: |
+        edition = "2023";
+        package acme.v1.sub;
+        enum Mode {
+          MODE_UNSPECIFIED = 0;
+          MODE_FAST = 1;
+          MODE_TURBO = 2;
+        }
+        enum DropVal {
+          DROP_VAL_UNSPECIFIED = 0;
+        }
+    want:
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/edge.proto
+        line: 10
+        message: field acme.v1.Edge.compatible_enum changed type
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/edge.proto
+        line: 11
+        message: field acme.v1.Edge.incompatible_enum changed type
+      - rule: FIELD_WIRE_COMPATIBLE_TYPE
+        path: acme/v1/edge.proto
+        line: 11
+        message: field acme.v1.Edge.incompatible_enum changed type beyond binary wire compatibility
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/edge.proto
+        line: 11
+        message: field acme.v1.Edge.incompatible_enum changed type beyond JSON compatibility
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/edge.proto
+        line: 12
+        message: field acme.v1.Edge.widened_map changed type
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/edge.proto
+        line: 12
+        message: field acme.v1.Edge.widened_map changed type beyond JSON compatibility
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/edge.proto
+        line: 13
+        message: field acme.v1.Edge.extra_to_map changed type
+      - rule: FIELD_SAME_CARDINALITY
+        path: acme/v1/edge.proto
+        line: 13
+        message: field acme.v1.Edge.extra_to_map changed cardinality from repeated to map
+      - rule: FIELD_WIRE_COMPATIBLE_TYPE
+        path: acme/v1/edge.proto
+        line: 13
+        message: field acme.v1.Edge.extra_to_map changed type beyond binary wire compatibility
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/edge.proto
+        line: 13
+        message: field acme.v1.Edge.extra_to_map changed type beyond JSON compatibility
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
+        path: acme/v1/edge.proto
+        line: 13
+        message: field acme.v1.Edge.extra_to_map changed cardinality from repeated to map (JSON-incompatible)
+      - rule: FIELD_SAME_TYPE
+        path: acme/v1/edge.proto
+        line: 14
+        message: field acme.v1.Edge.map_to_extra changed type
+      - rule: FIELD_SAME_CARDINALITY
+        path: acme/v1/edge.proto
+        line: 14
+        message: field acme.v1.Edge.map_to_extra changed cardinality from map to repeated
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_TYPE
+        path: acme/v1/edge.proto
+        line: 14
+        message: field acme.v1.Edge.map_to_extra changed type beyond JSON compatibility
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
+        path: acme/v1/edge.proto
+        line: 14
+        message: field acme.v1.Edge.map_to_extra changed cardinality from map to repeated (JSON-incompatible)
+      - rule: FIELD_SAME_CARDINALITY
+        path: acme/v1/edge.proto
+        line: 15
+        message: field acme.v1.Edge.explicit_to_req changed cardinality from explicit to legacy_required
+      - rule: FIELD_WIRE_COMPATIBLE_CARDINALITY
+        path: acme/v1/edge.proto
+        line: 15
+        message: field acme.v1.Edge.explicit_to_req changed cardinality from explicit to legacy_required (wire-incompatible)
+      - rule: FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
+        path: acme/v1/edge.proto
+        line: 15
+        message: field acme.v1.Edge.explicit_to_req changed cardinality from explicit to legacy_required (JSON-incompatible)
+      - rule: FIELD_SAME_UTF8_VALIDATION
+        path: acme/v1/edge.proto
+        line: 16
+        message: field acme.v1.Edge.map_utf8 changed utf8_validation feature
+  - name: multiline_default_and_json_name_escaped_to_single_line_message
+    rules:
+      - FIELD_SAME_JSON_NAME
+      - FIELD_SAME_DEFAULT
+    old_files:
+      acme/v1/ml.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Multi {
+          string a = 1 [json_name = "k1\nk2", default = "line1\r\nline2"];
+        }
+    new_files:
+      acme/v1/ml.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Multi {
+          string a = 1 [json_name = "k1", default = "single"];
+        }
+    want:
+      - rule: FIELD_SAME_JSON_NAME
+        path: acme/v1/ml.proto
+        line: 4
+        message: field acme.v1.Multi.a changed json_name from k1\nk2 to k1
+      - rule: FIELD_SAME_DEFAULT
+        path: acme/v1/ml.proto
+        line: 4
+        message: field acme.v1.Multi.a changed default value from line1\r\nline2 to single

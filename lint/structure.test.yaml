@@ -1,0 +1,420 @@
+cases:
+  - name: clean_structure_passes
+    files:
+      acme/common/v1/money.proto: |
+        edition = "2023";
+        package acme.common.v1;
+
+        message Money {
+          string currency_code = 1;
+          int64 units = 2;
+        }
+      acme/orders/v1/orders.proto: |
+        edition = "2023";
+        package acme.orders.v1;
+
+        import "acme/common/v1/money.proto";
+
+        enum OrderStatus {
+          ORDER_STATUS_UNSPECIFIED = 0;
+          ORDER_STATUS_PAID = 1;
+        }
+
+        message GetOrderRequest {
+          string id = 1;
+        }
+
+        message OrderServiceGetOrderResponse {
+          acme.common.v1.Money total = 1;
+        }
+
+        service OrderService {
+          rpc GetOrder(GetOrderRequest) returns (OrderServiceGetOrderResponse);
+        }
+  - name: package_and_directory_rules
+    rules:
+      - PACKAGE_DEFINED
+      - PACKAGE_DIRECTORY_MATCH
+      - DIRECTORY_SAME_PACKAGE
+      - PACKAGE_SAME_DIRECTORY
+      - PACKAGE_VERSION_SUFFIX
+    files:
+      acme/v1/c.proto: |
+        edition = "2023";
+        package acme.v1;
+        message C {}
+      acme/wrong/a.proto: |
+        edition = "2023";
+        package acme.v1;
+        message A {}
+      acme/wrong/b.proto: |
+        edition = "2023";
+        package acme.v2;
+        message B {}
+      acmeXv1/d.proto: |
+        edition = "2023";
+        package acmeXv1;
+        message D {}
+      orphan.proto: |
+        edition = "2023";
+        message Orphan {}
+    want:
+      - rule: PACKAGE_DEFINED
+        path: orphan.proto
+        line: 1
+        message: file orphan.proto must declare a package
+      - rule: PACKAGE_DIRECTORY_MATCH
+        path: acme/wrong/a.proto
+        line: 1
+        message: file acme/wrong/a.proto in directory acme/wrong must match package acme.v1
+      - rule: PACKAGE_DIRECTORY_MATCH
+        path: acme/wrong/b.proto
+        line: 1
+        message: file acme/wrong/b.proto in directory acme/wrong must match package acme.v2
+      - rule: DIRECTORY_SAME_PACKAGE
+        message: files in the same directory must declare the same package
+      - rule: PACKAGE_SAME_DIRECTORY
+        path: acme/v1/c.proto
+        message: all files in package acme.v1 must live in one directory
+      - rule: PACKAGE_VERSION_SUFFIX
+        path: acmeXv1/d.proto
+        line: 1
+        message: package acmeXv1 must end with a version segment such as .v1 or .v1beta1
+  - name: version_suffix_accepts_alpha_beta_test_and_patch
+    rules:
+      - PACKAGE_VERSION_SUFFIX
+    files:
+      acme/v0/bad.proto: |
+        edition = "2023";
+        package acme.v0;
+      acme/v1alpha1/a.proto: |
+        edition = "2023";
+        package acme.v1alpha1;
+      acme/v1p1beta1/c.proto: |
+        edition = "2023";
+        package acme.v1p1beta1;
+      acme/v1testfoo/d.proto: |
+        edition = "2023";
+        package acme.v1testfoo;
+      acme/v2beta/b.proto: |
+        edition = "2023";
+        package acme.v2beta;
+    want:
+      - rule: PACKAGE_VERSION_SUFFIX
+        path: acme/v0/bad.proto
+        line: 1
+        message: package acme.v0 must end with a version segment such as .v1 or .v1beta1
+  - name: stable_package_no_import_unstable
+    rules:
+      - STABLE_PACKAGE_NO_IMPORT_UNSTABLE
+    files:
+      acme/exp/v1beta1/exp.proto: |
+        edition = "2023";
+        package acme.exp.v1beta1;
+        message Exp {}
+      acme/other/v1alpha1/allowed.proto: |
+        edition = "2023";
+        package acme.other.v1alpha1;
+        import "acme/exp/v1beta1/exp.proto";
+        message AlsoExp {
+          acme.exp.v1beta1.Exp exp = 1;
+        }
+      acme/stable/v1/ok.proto: |
+        edition = "2023";
+        package acme.stable.v1;
+        import "acme/exp/v1beta1/exp.proto";
+        message Use {
+          acme.exp.v1beta1.Exp exp = 1;
+        }
+    want:
+      - rule: STABLE_PACKAGE_NO_IMPORT_UNSTABLE
+        path: acme/stable/v1/ok.proto
+        line: 1
+        message: "stable package acme.stable.v1 must not import unstable package(s): acme.exp.v1beta1"
+  - name: stable_package_deduplicates_repeated_unstable_package_names
+    rules:
+      - STABLE_PACKAGE_NO_IMPORT_UNSTABLE
+    files:
+      acme/exp/v1beta1/a.proto: |
+        edition = "2023";
+        package acme.exp.v1beta1;
+        message A {}
+      acme/exp/v1beta1/b.proto: |
+        edition = "2023";
+        package acme.exp.v1beta1;
+        message B {}
+      acme/stable/v1/ok.proto: |
+        edition = "2023";
+        package acme.stable.v1;
+        import "acme/exp/v1beta1/a.proto";
+        import "acme/exp/v1beta1/b.proto";
+        message Use {
+          acme.exp.v1beta1.A a = 1;
+          acme.exp.v1beta1.B b = 2;
+        }
+    want:
+      - rule: STABLE_PACKAGE_NO_IMPORT_UNSTABLE
+        path: acme/stable/v1/ok.proto
+        line: 1
+        message: "stable package acme.stable.v1 must not import unstable package(s): acme.exp.v1beta1"
+  - name: package_import_cycle_detected
+    rules:
+      - PACKAGE_NO_IMPORT_CYCLE
+    files:
+      acme/a/v1/a1.proto: |
+        edition = "2023";
+        package acme.a.v1;
+        import "acme/b/v1/b.proto";
+        message A1 {
+          acme.b.v1.B b = 1;
+        }
+      acme/a/v1/a2.proto: |
+        edition = "2023";
+        package acme.a.v1;
+        message A2 {}
+      acme/b/v1/b.proto: |
+        edition = "2023";
+        package acme.b.v1;
+        import "acme/a/v1/a2.proto";
+        message B {
+          acme.a.v1.A2 a2 = 1;
+        }
+    want:
+      - rule: PACKAGE_NO_IMPORT_CYCLE
+        message: "package import cycle detected: [acme.a.v1, acme.b.v1]"
+  - name: import_used_public_and_weak
+    rules:
+      - IMPORT_USED
+      - IMPORT_NO_PUBLIC
+      - IMPORT_NO_WEAK
+    files:
+      acme/v1/consumer.proto: |
+        syntax = "proto3";
+        package acme.v1;
+        import "acme/v1/reexport.proto";
+        import "acme/v1/unused.proto";
+        import weak "acme/v1/leaf.proto";
+        message Consumer {
+          Leaf leaf = 1;
+        }
+      acme/v1/leaf.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Leaf {}
+      acme/v1/reexport.proto: |
+        edition = "2023";
+        package acme.v1;
+        import public "acme/v1/leaf.proto";
+      acme/v1/unused.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Unused {}
+    want:
+      - rule: IMPORT_NO_PUBLIC
+        path: acme/v1/reexport.proto
+        line: 1
+        message: file acme/v1/reexport.proto must not use import public
+      - rule: IMPORT_USED
+        path: acme/v1/consumer.proto
+        line: 1
+        message: "unused import(s) in acme/v1/consumer.proto: acme/v1/unused.proto"
+      - rule: IMPORT_NO_WEAK
+        path: acme/v1/consumer.proto
+        line: 1
+        message: file acme/v1/consumer.proto must not use import weak
+  - name: import_used_flags_unused_import_sharing_private_import_and_allows_transitive_public
+    rules:
+      - IMPORT_USED
+    files:
+      acme/v1/consumer_private.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "acme/v1/leaf.proto";
+        import "acme/v1/private_middle.proto";
+        message ConsumerPrivate {
+          Leaf leaf = 1;
+        }
+      acme/v1/consumer_public.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "acme/v1/pub_hop2.proto";
+        message ConsumerPublic {
+          Leaf leaf = 1;
+        }
+      acme/v1/leaf.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Leaf {}
+      acme/v1/private_middle.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "acme/v1/leaf.proto";
+        message Middle {
+          Leaf leaf = 1;
+        }
+      acme/v1/pub_hop1.proto: |
+        edition = "2023";
+        package acme.v1;
+        import public "acme/v1/leaf.proto";
+      acme/v1/pub_hop2.proto: |
+        edition = "2023";
+        package acme.v1;
+        import public "acme/v1/pub_hop1.proto";
+    want:
+      - rule: IMPORT_USED
+        path: acme/v1/consumer_private.proto
+        line: 1
+        message: "unused import(s) in acme/v1/consumer_private.proto: acme/v1/private_middle.proto"
+  - name: enum_structure_rules
+    rules:
+      - ENUM_FIRST_VALUE_ZERO
+      - ENUM_NO_ALLOW_ALIAS
+    files:
+      acme/v1/enums.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum NonZeroFirst {
+          option features.enum_type = CLOSED;
+          NON_ZERO_FIRST_ONE = 1;
+        }
+
+        enum Aliased {
+          option allow_alias = true;
+          ALIASED_UNSPECIFIED = 0;
+          ALIASED_DUP = 0;
+        }
+    want:
+      - rule: ENUM_FIRST_VALUE_ZERO
+        path: acme/v1/enums.proto
+        line: 4
+        message: first value of enum NonZeroFirst must have number 0
+      - rule: ENUM_NO_ALLOW_ALIAS
+        path: acme/v1/enums.proto
+        line: 9
+        message: enum Aliased must not set option allow_alias = true
+  - name: rpc_standard_name_and_allow_empty
+    rules:
+      - RPC_REQUEST_STANDARD_NAME
+      - RPC_RESPONSE_STANDARD_NAME
+    params:
+      RPC_REQUEST_STANDARD_NAME:
+        allow_empty: true
+      RPC_RESPONSE_STANDARD_NAME:
+        allow_empty: false
+    files:
+      acme/v1/svc.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "google/protobuf/empty.proto";
+        message PingResponse {}
+        message BadReq {}
+        service HealthService {
+          rpc Ping(google.protobuf.Empty) returns (PingResponse);
+          rpc Reset(BadReq) returns (google.protobuf.Empty);
+        }
+    want:
+      - rule: RPC_REQUEST_STANDARD_NAME
+        path: acme/v1/svc.proto
+        line: 8
+        message: rpc Reset request type must be ResetRequest or HealthServiceResetRequest (or google.protobuf.Empty)
+      - rule: RPC_RESPONSE_STANDARD_NAME
+        path: acme/v1/svc.proto
+        line: 8
+        message: rpc Reset response type must be ResetResponse or HealthServiceResetResponse
+  - name: rpc_request_response_unique_default_and_params
+    rules:
+      - RPC_REQUEST_RESPONSE_UNIQUE
+    files:
+      acme/v1/dup.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Shared {}
+        message AResp {}
+        message BResp {}
+        service DupService {
+          rpc A(Shared) returns (AResp);
+          rpc B(Shared) returns (BResp);
+        }
+    want:
+      - rule: RPC_REQUEST_RESPONSE_UNIQUE
+        message: every RPC request and response message must be unique across methods
+  - name: rpc_request_response_unique_allow_same_and_empty
+    rules:
+      - RPC_REQUEST_RESPONSE_UNIQUE
+    params:
+      RPC_REQUEST_RESPONSE_UNIQUE:
+        allow_empty_requests: true
+        allow_empty_responses: true
+        allow_same: true
+    files:
+      acme/v1/ok.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "google/protobuf/empty.proto";
+        message EchoPayload {}
+        service EchoService {
+          rpc Echo(EchoPayload) returns (EchoPayload);
+          rpc Ping(google.protobuf.Empty) returns (google.protobuf.Empty);
+          rpc Pong(google.protobuf.Empty) returns (google.protobuf.Empty);
+        }
+  - name: rpc_request_response_unique_asymmetric_empty_allows_requests
+    rules:
+      - RPC_REQUEST_RESPONSE_UNIQUE
+    params:
+      RPC_REQUEST_RESPONSE_UNIQUE:
+        allow_empty_requests: true
+        allow_empty_responses: false
+        allow_same: false
+    files:
+      acme/v1/asym_ok.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "google/protobuf/empty.proto";
+        message AResp {}
+        message BResp {}
+        service AsymOkService {
+          rpc A(google.protobuf.Empty) returns (AResp);
+          rpc B(google.protobuf.Empty) returns (BResp);
+        }
+  - name: rpc_request_response_unique_asymmetric_empty_rejects_duplicate_responses
+    rules:
+      - RPC_REQUEST_RESPONSE_UNIQUE
+    params:
+      RPC_REQUEST_RESPONSE_UNIQUE:
+        allow_empty_requests: true
+        allow_empty_responses: false
+        allow_same: false
+    files:
+      acme/v1/asym_bad.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "google/protobuf/empty.proto";
+        message AReq {}
+        message BReq {}
+        service AsymBadService {
+          rpc A(AReq) returns (google.protobuf.Empty);
+          rpc B(BReq) returns (google.protobuf.Empty);
+        }
+    want:
+      - rule: RPC_REQUEST_RESPONSE_UNIQUE
+        message: every RPC request and response message must be unique across methods
+  - name: rpc_request_response_unique_asymmetric_empty_rejects_same_rpc
+    rules:
+      - RPC_REQUEST_RESPONSE_UNIQUE
+    params:
+      RPC_REQUEST_RESPONSE_UNIQUE:
+        allow_empty_requests: true
+        allow_empty_responses: false
+        allow_same: false
+    files:
+      acme/v1/asym_same.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "google/protobuf/empty.proto";
+        service AsymSameService {
+          rpc A(google.protobuf.Empty) returns (google.protobuf.Empty);
+        }
+    want:
+      - rule: RPC_REQUEST_RESPONSE_UNIQUE
+        message: every RPC request and response message must be unique across methods

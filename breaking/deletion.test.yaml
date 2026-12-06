@@ -1,0 +1,392 @@
+cases:
+  - name: moving_declarations_within_same_package_passes_source
+    old_files:
+      acme/v1/a.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "google/protobuf/descriptor.proto";
+        extend google.protobuf.MessageOptions {
+          bool tag = 50001;
+        }
+        enum State {
+          STATE_UNSPECIFIED = 0;
+        }
+        message Item {
+          string id = 1;
+        }
+        service ItemService {
+          rpc GetItem(Item) returns (Item);
+        }
+    new_files:
+      acme/v1/b.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "google/protobuf/descriptor.proto";
+        extend google.protobuf.MessageOptions {
+          bool tag = 50001;
+        }
+        enum State {
+          STATE_UNSPECIFIED = 0;
+        }
+        message Item {
+          string id = 1;
+        }
+        service ItemService {
+          rpc GetItem(Item) returns (Item);
+        }
+  - name: deleting_package_and_entities_fails_without_spurious_child_errors
+    rules:
+      - PACKAGE_NO_DELETE
+      - MESSAGE_NO_DELETE
+      - ENUM_NO_DELETE
+      - SERVICE_NO_DELETE
+      - EXTENSION_NO_DELETE
+      - RPC_NO_DELETE
+      - ONEOF_NO_DELETE
+      - FIELD_NO_DELETE
+      - ENUM_VALUE_NO_DELETE
+    old_files:
+      acme/gone/v1/gone.proto: |
+        edition = "2023";
+        package acme.gone.v1;
+        message Gone {}
+      acme/v1/api.proto: |
+        edition = "2023";
+        package acme.v1;
+        import "google/protobuf/descriptor.proto";
+        extend google.protobuf.MessageOptions {
+          bool dropped_ext = 50001;
+        }
+        enum DroppedEnum {
+          DROPPED_ENUM_UNSPECIFIED = 0;
+        }
+        message DroppedMsg {
+          oneof dropped_parent_oneof {
+            string x = 1;
+          }
+        }
+        service DroppedService {
+          rpc Ping(KeepMsg) returns (KeepMsg);
+        }
+        enum KeepEnum {
+          KEEP_ENUM_UNSPECIFIED = 0;
+          KEEP_ENUM_OLD = 1;
+        }
+        message KeepMsg {
+          string id = 1;
+          string removed_field = 2;
+          oneof removed_oneof {
+            string branch = 3;
+          }
+        }
+        service KeepService {
+          rpc Keep(KeepMsg) returns (KeepMsg);
+          rpc Drop(KeepMsg) returns (KeepMsg);
+        }
+    new_files:
+      acme/v1/api.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum KeepEnum {
+          KEEP_ENUM_UNSPECIFIED = 0;
+        }
+        message KeepMsg {
+          string id = 1;
+        }
+        service KeepService {
+          rpc Keep(KeepMsg) returns (KeepMsg);
+        }
+    want:
+      - rule: PACKAGE_NO_DELETE
+        path: acme/gone/v1/gone.proto
+        message: package acme.gone.v1 was deleted
+        base: true
+      - rule: MESSAGE_NO_DELETE
+        path: acme/gone/v1/gone.proto
+        line: 3
+        message: message acme.gone.v1.Gone was deleted from its package
+        base: true
+      - rule: EXTENSION_NO_DELETE
+        path: acme/v1/api.proto
+        line: 5
+        message: extension acme.v1.dropped_ext was deleted from its package
+        base: true
+      - rule: ENUM_NO_DELETE
+        path: acme/v1/api.proto
+        line: 7
+        message: enum acme.v1.DroppedEnum was deleted from its package
+        base: true
+      - rule: MESSAGE_NO_DELETE
+        path: acme/v1/api.proto
+        line: 10
+        message: message acme.v1.DroppedMsg was deleted from its package
+        base: true
+      - rule: SERVICE_NO_DELETE
+        path: acme/v1/api.proto
+        line: 15
+        message: service acme.v1.DroppedService was deleted from its package
+        base: true
+      - rule: ENUM_VALUE_NO_DELETE
+        path: acme/v1/api.proto
+        line: 20
+        message: enum value acme.v1.KeepEnum.KEEP_ENUM_OLD (=1) was deleted
+        base: true
+      - rule: FIELD_NO_DELETE
+        path: acme/v1/api.proto
+        line: 24
+        message: field acme.v1.KeepMsg.removed_field (#2) was deleted
+        base: true
+      - rule: ONEOF_NO_DELETE
+        path: acme/v1/api.proto
+        line: 25
+        message: oneof acme.v1.KeepMsg.removed_oneof was deleted
+        base: true
+      - rule: FIELD_NO_DELETE
+        path: acme/v1/api.proto
+        line: 26
+        message: field acme.v1.KeepMsg.branch (#3) was deleted
+        base: true
+      - rule: RPC_NO_DELETE
+        path: acme/v1/api.proto
+        line: 31
+        message: rpc acme.v1.KeepService.Drop was deleted
+        base: true
+  - name: reserved_deletions_for_fields_and_enums_inclusive_vs_half_open
+    rules:
+      - FIELD_NO_DELETE_UNLESS_NUMBER_RESERVED
+      - FIELD_NO_DELETE_UNLESS_NAME_RESERVED
+      - ENUM_VALUE_NO_DELETE_UNLESS_NUMBER_RESERVED
+      - ENUM_VALUE_NO_DELETE_UNLESS_NAME_RESERVED
+    old_files:
+      acme/v1/res.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum State {
+          STATE_UNSPECIFIED = 0;
+          STATE_UNRESERVED = 1;
+          STATE_NUM_ONLY = 2;
+          STATE_BOTH = 5;
+        }
+        message Item {
+          string id = 1;
+          string unreserved = 2;
+          string num_only = 3;
+          string both = 5;
+        }
+    new_files:
+      acme/v1/res.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum State {
+          reserved 2 to 5;
+          reserved STATE_BOTH;
+          STATE_UNSPECIFIED = 0;
+        }
+        message Item {
+          reserved 3 to 5;
+          reserved both;
+          string id = 1;
+        }
+    want:
+      - rule: ENUM_VALUE_NO_DELETE_UNLESS_NUMBER_RESERVED
+        path: acme/v1/res.proto
+        line: 5
+        message: enum value acme.v1.State.STATE_UNRESERVED (=1) was deleted without reserving its number
+        base: true
+      - rule: ENUM_VALUE_NO_DELETE_UNLESS_NAME_RESERVED
+        path: acme/v1/res.proto
+        line: 5
+        message: enum value acme.v1.State.STATE_UNRESERVED (=1) was deleted without reserving both its name and number
+        base: true
+      - rule: ENUM_VALUE_NO_DELETE_UNLESS_NAME_RESERVED
+        path: acme/v1/res.proto
+        line: 6
+        message: enum value acme.v1.State.STATE_NUM_ONLY (=2) was deleted without reserving both its name and number
+        base: true
+      - rule: FIELD_NO_DELETE_UNLESS_NUMBER_RESERVED
+        path: acme/v1/res.proto
+        line: 11
+        message: field acme.v1.Item.unreserved (#2) was deleted without reserving its number
+        base: true
+      - rule: FIELD_NO_DELETE_UNLESS_NAME_RESERVED
+        path: acme/v1/res.proto
+        line: 11
+        message: field acme.v1.Item.unreserved (#2) was deleted without reserving both its name and number
+        base: true
+      - rule: FIELD_NO_DELETE_UNLESS_NAME_RESERVED
+        path: acme/v1/res.proto
+        line: 12
+        message: field acme.v1.Item.num_only (#3) was deleted without reserving both its name and number
+        base: true
+  - name: deleting_reserved_or_extension_ranges_fails
+    rules:
+      - RESERVED_MESSAGE_NO_DELETE
+      - RESERVED_ENUM_NO_DELETE
+      - EXTENSION_MESSAGE_NO_DELETE
+    old_files:
+      acme/v1/ranges.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum State {
+          reserved 9;
+          reserved OLD_STATE;
+          STATE_UNSPECIFIED = 0;
+        }
+        message Item {
+          reserved 9;
+          reserved old_field;
+          extensions 100 to 199;
+          string id = 1;
+        }
+    new_files:
+      acme/v1/ranges.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum State {
+          reserved 9;
+          STATE_UNSPECIFIED = 0;
+        }
+        message Item {
+          reserved old_field;
+          extensions 100 to 150;
+          string id = 1;
+        }
+    want:
+      - rule: RESERVED_ENUM_NO_DELETE
+        path: acme/v1/ranges.proto
+        line: 3
+        message: enum acme.v1.State deleted a reserved range or name
+      - rule: RESERVED_MESSAGE_NO_DELETE
+        path: acme/v1/ranges.proto
+        line: 7
+        message: message acme.v1.Item deleted a reserved range or name
+      - rule: EXTENSION_MESSAGE_NO_DELETE
+        path: acme/v1/ranges.proto
+        line: 7
+        message: message acme.v1.Item deleted an extension range
+  - name: ignore_unstable_packages_skips_deleted_beta_package
+    rules:
+      - PACKAGE_NO_DELETE
+      - MESSAGE_NO_DELETE
+    params:
+      MESSAGE_NO_DELETE:
+        ignore_unstable_packages: true
+      PACKAGE_NO_DELETE:
+        ignore_unstable_packages: true
+    old_files:
+      acme/v1beta1/gone.proto: |
+        edition = "2023";
+        package acme.v1beta1;
+        message Gone {}
+    new_files:
+      acme/v1/keep.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Keep {}
+  - name: replacing_parent_fqn_with_different_kind_suppresses_child_errors_and_avoids_eval_error
+    rules:
+      - RPC_NO_DELETE
+      - ONEOF_NO_DELETE
+      - FIELD_NO_DELETE
+      - FIELD_NO_DELETE_UNLESS_NUMBER_RESERVED
+      - FIELD_NO_DELETE_UNLESS_NAME_RESERVED
+      - ENUM_VALUE_NO_DELETE
+      - ENUM_VALUE_NO_DELETE_UNLESS_NUMBER_RESERVED
+      - ENUM_VALUE_NO_DELETE_UNLESS_NAME_RESERVED
+    old_files:
+      acme/v1/swap.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum EnumToService {
+          ENUM_TO_SERVICE_UNSPECIFIED = 0;
+          ENUM_TO_SERVICE_ONE = 1;
+        }
+        enum EnumToMessage {
+          ENUM_TO_MESSAGE_UNSPECIFIED = 0;
+          ENUM_TO_MESSAGE_TWO = 2;
+        }
+        message MsgToService {
+          string id = 1;
+          oneof kind {
+            string x = 2;
+          }
+        }
+        message MsgToEnum {
+          string id = 1;
+        }
+        service SvcToMsg {
+          rpc Ping(MsgToEnum) returns (MsgToEnum);
+        }
+    new_files:
+      acme/v1/swap.proto: |
+        edition = "2023";
+        package acme.v1;
+        service EnumToService {}
+        message EnumToMessage {
+          reserved 1 to 2;
+        }
+        service MsgToService {}
+        enum MsgToEnum {
+          MSG_TO_ENUM_UNSPECIFIED = 0;
+        }
+        message SvcToMsg {}
+  - name: contiguous_range_splits_and_merges_pass_while_gaps_fail
+    rules:
+      - RESERVED_MESSAGE_NO_DELETE
+      - RESERVED_ENUM_NO_DELETE
+      - EXTENSION_MESSAGE_NO_DELETE
+    old_files:
+      acme/v1/split.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum GoodEnum {
+          reserved 1 to 5;
+          GOOD_ENUM_UNSPECIFIED = 0;
+        }
+        enum BadEnum {
+          reserved 1 to 5;
+          BAD_ENUM_UNSPECIFIED = 0;
+        }
+        message GoodMsg {
+          reserved 1 to 5, 10, 11;
+          extensions 100 to 199;
+        }
+        message BadMsg {
+          reserved 1 to 5;
+          extensions 100 to 199;
+        }
+    new_files:
+      acme/v1/split.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum GoodEnum {
+          reserved 1 to 2, 3 to 5;
+          GOOD_ENUM_UNSPECIFIED = 0;
+        }
+        enum BadEnum {
+          reserved 1 to 2, 4 to 5;
+          BAD_ENUM_UNSPECIFIED = 0;
+        }
+        message GoodMsg {
+          reserved 1 to 2, 3 to 5, 10 to 11;
+          extensions 100 to 149;
+          extensions 150 to 199;
+        }
+        message BadMsg {
+          reserved 1 to 2, 4 to 5;
+          extensions 100 to 149;
+          extensions 151 to 199;
+        }
+    want:
+      - rule: RESERVED_ENUM_NO_DELETE
+        path: acme/v1/split.proto
+        line: 7
+        message: enum acme.v1.BadEnum deleted a reserved range or name
+      - rule: RESERVED_MESSAGE_NO_DELETE
+        path: acme/v1/split.proto
+        line: 16
+        message: message acme.v1.BadMsg deleted a reserved range or name
+      - rule: EXTENSION_MESSAGE_NO_DELETE
+        path: acme/v1/split.proto
+        line: 16
+        message: message acme.v1.BadMsg deleted an extension range

@@ -1,0 +1,102 @@
+cases:
+  - name: documented_declarations_pass
+    files:
+      acme/v1/docs.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        import "google/protobuf/descriptor.proto";
+
+        extend google.protobuf.FieldOptions {
+          // Marks a field as PII.
+          bool pii = 50001;
+        }
+
+        // Order lifecycle state.
+        enum OrderStatus {
+          // Default unset status.
+          ORDER_STATUS_UNSPECIFIED = 0;
+        }
+
+        // Represents a customer order.
+        message Order {
+          // Unique order identifier.
+          string id = 1;
+          // Payment method selected by the buyer.
+          oneof payment {
+            // Tokenized card reference.
+            string card_token = 2;
+          }
+        }
+
+        // Manages customer orders.
+        service OrderService {
+          // Retrieves an order by ID.
+          rpc GetOrder(Order) returns (Order);
+        }
+  - name: missing_trailing_detached_and_blank_comments_fail
+    files:
+      acme/v1/undoc.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        import "google/protobuf/descriptor.proto";
+
+        extend google.protobuf.FieldOptions {
+          bool pii = 50001; // trailing comment does not count
+        }
+
+        // Detached comment separated by a blank line does not attach.
+
+        enum OrderStatus {
+          //
+          ORDER_STATUS_UNSPECIFIED = 0;
+        }
+
+        message Order {
+          string id = 1;
+          oneof payment {
+            string card_token = 2;
+          }
+        }
+
+        service OrderService {
+          rpc GetOrder(Order) returns (Order);
+        }
+    want:
+      - rule: COMMENT_EXTENSION
+        path: acme/v1/undoc.proto
+        line: 7
+        message: extension pii must have a non-empty leading comment
+      - rule: COMMENT_ENUM
+        path: acme/v1/undoc.proto
+        line: 12
+        message: enum OrderStatus must have a non-empty leading comment
+      - rule: COMMENT_ENUM_VALUE
+        path: acme/v1/undoc.proto
+        line: 14
+        message: enum value ORDER_STATUS_UNSPECIFIED must have a non-empty leading comment
+      - rule: COMMENT_MESSAGE
+        path: acme/v1/undoc.proto
+        line: 17
+        message: message Order must have a non-empty leading comment
+      - rule: COMMENT_FIELD
+        path: acme/v1/undoc.proto
+        line: 18
+        message: field id must have a non-empty leading comment
+      - rule: COMMENT_ONEOF
+        path: acme/v1/undoc.proto
+        line: 19
+        message: oneof payment must have a non-empty leading comment
+      - rule: COMMENT_FIELD
+        path: acme/v1/undoc.proto
+        line: 20
+        message: field card_token must have a non-empty leading comment
+      - rule: COMMENT_SERVICE
+        path: acme/v1/undoc.proto
+        line: 24
+        message: service OrderService must have a non-empty leading comment
+      - rule: COMMENT_RPC
+        path: acme/v1/undoc.proto
+        line: 25
+        message: rpc GetOrder must have a non-empty leading comment

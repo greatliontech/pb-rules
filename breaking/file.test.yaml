@@ -1,0 +1,72 @@
+cases:
+  - name: unchanged_package_passes
+    old_files:
+      acme/v1/order.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Order {}
+    new_files:
+      acme/v1/order.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Order {}
+  - name: package_change_fails
+    old_files:
+      acme/v1/order.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Order {}
+    new_files:
+      acme/v1/order.proto: |
+        edition = "2023";
+        package acme.v2;
+        message Order {}
+    want:
+      - rule: FILE_SAME_PACKAGE
+        path: acme/v1/order.proto
+        line: 1
+        message: file acme/v1/order.proto changed package from acme.v1 to acme.v2
+  - name: edition_upgrade_with_same_package_passes
+    old_files:
+      acme/v1/order.proto: |
+        syntax = "proto3";
+        package acme.v1;
+        message Order {}
+    new_files:
+      acme/v1/order.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Order {}
+  - name: ignore_unstable_packages_skips_beta
+    params:
+      FILE_SAME_PACKAGE:
+        ignore_unstable_packages: true
+    old_files:
+      acme/v1beta1/order.proto: |
+        edition = "2023";
+        package acme.v1beta1;
+        message Order {}
+    new_files:
+      acme/v1beta1/order.proto: |
+        edition = "2023";
+        package acme.v1beta2;
+        message Order {}
+  - name: ignore_unstable_packages_still_checks_stable
+    params:
+      FILE_SAME_PACKAGE:
+        ignore_unstable_packages: true
+    old_files:
+      acme/v1/order.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Order {}
+    new_files:
+      acme/v1/order.proto: |
+        edition = "2023";
+        package acme.v2;
+        message Order {}
+    want:
+      - rule: FILE_SAME_PACKAGE
+        path: acme/v1/order.proto
+        line: 1
+        message: file acme/v1/order.proto changed package from acme.v1 to acme.v2

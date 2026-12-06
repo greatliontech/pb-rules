@@ -1,0 +1,29 @@
+edition = "2023";
+
+package examples.v1;
+
+// Lifecycle state for a sample order.
+enum OrderStatus {
+  // Default unset status.
+  ORDER_STATUS_UNSPECIFIED = 0;
+  // Order is open.
+  ORDER_STATUS_OPEN = 1;
+}
+
+// Request message for GetOrder.
+message GetOrderRequest {
+  // Unique order identifier.
+  string orderID = 1; // want FIELD_LOWER_SNAKE_CASE
+}
+
+// Response message for GetOrder.
+message GetOrderResponse {
+  // Current status of the order.
+  OrderStatus status = 1;
+}
+
+// Manages sample orders.
+service OrderService {
+  // Fetches an order by ID.
+  rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
+}

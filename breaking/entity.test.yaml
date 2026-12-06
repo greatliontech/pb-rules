@@ -1,0 +1,175 @@
+cases:
+  - name: unchanged_entities_pass
+    old_files:
+      acme/v1/svc.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum State {
+          STATE_UNSPECIFIED = 0;
+        }
+        message Req {
+          string id = 1;
+        }
+        message Resp {}
+        service SvcService {
+          rpc Get(Req) returns (Resp) {
+            option idempotency_level = NO_SIDE_EFFECTS;
+          }
+        }
+    new_files:
+      acme/v1/svc.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum State {
+          STATE_UNSPECIFIED = 0;
+        }
+        message Req {
+          string id = 1;
+        }
+        message Resp {}
+        service SvcService {
+          rpc Get(Req) returns (Resp) {
+            option idempotency_level = NO_SIDE_EFFECTS;
+          }
+        }
+  - name: entity_and_rpc_mutations_fail
+    old_files:
+      acme/v1/svc.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum State {
+          STATE_UNSPECIFIED = 0;
+          STATE_OLD = 1;
+        }
+        message Req {
+          string id = 1;
+        }
+        message AltReq {}
+        message Resp {}
+        message AltResp {}
+        message MsgSet {
+          extensions 4 to max;
+        }
+        service SvcService {
+          rpc Call(Req) returns (Resp) {
+            option idempotency_level = NO_SIDE_EFFECTS;
+          }
+        }
+    new_files:
+      acme/v1/svc.proto: |
+        edition = "2023";
+        package acme.v1;
+        enum State {
+          option features.enum_type = CLOSED;
+          option features.json_format = LEGACY_BEST_EFFORT;
+          STATE_UNSPECIFIED = 0;
+          STATE_RENAMED = 1;
+        }
+        message Req {
+          option features.json_format = LEGACY_BEST_EFFORT;
+          string id = 1 [features.field_presence = LEGACY_REQUIRED];
+        }
+        message AltReq {}
+        message Resp {}
+        message AltResp {}
+        message MsgSet {
+          option message_set_wire_format = true;
+          extensions 4 to max;
+        }
+        service SvcService {
+          rpc Call(stream AltReq) returns (stream AltResp) {
+            option idempotency_level = IDEMPOTENT;
+          }
+        }
+    want:
+      - rule: ENUM_SAME_TYPE
+        path: acme/v1/svc.proto
+        line: 3
+        message: enum acme.v1.State changed enum_type between OPEN and CLOSED
+      - rule: ENUM_SAME_JSON_FORMAT
+        path: acme/v1/svc.proto
+        line: 3
+        message: enum acme.v1.State changed json_format feature
+      - rule: ENUM_VALUE_SAME_NAME
+        path: acme/v1/svc.proto
+        line: 7
+        message: enum value acme.v1.State.STATE_OLD (=1) changed name to STATE_RENAMED
+      - rule: MESSAGE_SAME_JSON_FORMAT
+        path: acme/v1/svc.proto
+        line: 9
+        message: message acme.v1.Req changed json_format feature
+      - rule: MESSAGE_SAME_REQUIRED_FIELDS
+        path: acme/v1/svc.proto
+        line: 9
+        message: message acme.v1.Req changed LEGACY_REQUIRED fields
+      - rule: MESSAGE_SAME_MESSAGE_SET_WIRE_FORMAT
+        path: acme/v1/svc.proto
+        line: 16
+        message: message acme.v1.MsgSet changed message_set_wire_format option
+      - rule: RPC_SAME_REQUEST_TYPE
+        path: acme/v1/svc.proto
+        line: 21
+        message: rpc acme.v1.SvcService.Call changed request type from .acme.v1.Req to .acme.v1.AltReq
+      - rule: RPC_SAME_RESPONSE_TYPE
+        path: acme/v1/svc.proto
+        line: 21
+        message: rpc acme.v1.SvcService.Call changed response type from .acme.v1.Resp to .acme.v1.AltResp
+      - rule: RPC_SAME_CLIENT_STREAMING
+        path: acme/v1/svc.proto
+        line: 21
+        message: rpc acme.v1.SvcService.Call changed client streaming
+      - rule: RPC_SAME_SERVER_STREAMING
+        path: acme/v1/svc.proto
+        line: 21
+        message: rpc acme.v1.SvcService.Call changed server streaming
+      - rule: RPC_SAME_IDEMPOTENCY_LEVEL
+        path: acme/v1/svc.proto
+        line: 21
+        message: rpc acme.v1.SvcService.Call changed idempotency_level option
+  - name: ignore_unstable_packages_skips_test_package
+    params:
+      ENUM_SAME_TYPE:
+        ignore_unstable_packages: true
+    old_files:
+      acme/v1test1/e.proto: |
+        edition = "2023";
+        package acme.v1test1;
+        enum State {
+          STATE_UNSPECIFIED = 0;
+        }
+    new_files:
+      acme/v1test1/e.proto: |
+        edition = "2023";
+        package acme.v1test1;
+        enum State {
+          option features.enum_type = CLOSED;
+          STATE_UNSPECIFIED = 0;
+        }
+  - name: explicit_default_message_set_and_idempotency_options_do_not_false_positive
+    rules:
+      - MESSAGE_SAME_MESSAGE_SET_WIRE_FORMAT
+      - RPC_SAME_IDEMPOTENCY_LEVEL
+    old_files:
+      acme/v1/defaults.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Req {}
+        message Resp {}
+        message DefaultMsg {}
+        service DefaultService {
+          rpc Call(Req) returns (Resp);
+        }
+    new_files:
+      acme/v1/defaults.proto: |
+        edition = "2023";
+        package acme.v1;
+        message Req {}
+        message Resp {}
+        message DefaultMsg {
+          option message_set_wire_format = false;
+        }
+        service DefaultService {
+          rpc Call(Req) returns (Resp) {
+            option idempotency_level = IDEMPOTENCY_UNKNOWN;
+          }
+        }

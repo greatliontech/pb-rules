@@ -1,0 +1,545 @@
+cases:
+  - name: canonical_editions_style_passes
+    files:
+      acme/v1/order_item.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        import "google/protobuf/descriptor.proto";
+
+        extend google.protobuf.FieldOptions {
+          bool sensitive_value = 50001;
+        }
+
+        enum OrderStatus {
+          ORDER_STATUS_UNSPECIFIED = 0;
+          ORDER_STATUS_ACTIVE = 1;
+        }
+
+        message OrderItem {
+          string item_id = 1;
+          oneof payment_kind {
+            string card_token = 2;
+          }
+          enum NestedKind {
+            NESTED_KIND_UNSPECIFIED = 0;
+          }
+        }
+
+        service OrderService {
+          rpc GetOrder(OrderItem) returns (OrderItem);
+        }
+  - name: all_style_rules_detect_violations
+    files:
+      acme/BadPkg/BadFile.proto: |
+        edition = "2023";
+        package acme.BadPkg;
+
+        import "google/protobuf/descriptor.proto";
+
+        extend google.protobuf.FieldOptions {
+          bool BadExt = 50001;
+        }
+
+        enum order_status {
+          badVal = 0;
+        }
+
+        message bad_message {
+          string BadField = 1;
+          oneof BadOneof {
+            string alt_id = 2;
+          }
+        }
+
+        service bad_service {
+          rpc get_item(bad_message) returns (bad_message);
+        }
+    want:
+      - rule: FILE_LOWER_SNAKE_CASE
+        path: acme/BadPkg/BadFile.proto
+        line: 1
+        message: file acme/BadPkg/BadFile.proto must use a lower_snake_case.proto filename (bad_file.proto)
+      - rule: PACKAGE_LOWER_SNAKE_CASE
+        path: acme/BadPkg/BadFile.proto
+        message: package acme.BadPkg must use lower_snake_case segments (acme.bad_pkg)
+      - rule: EXTENSION_LOWER_SNAKE_CASE
+        path: acme/BadPkg/BadFile.proto
+        line: 7
+        message: extension BadExt must use lower_snake_case (bad_ext)
+      - rule: ENUM_PASCAL_CASE
+        path: acme/BadPkg/BadFile.proto
+        line: 10
+        message: enum order_status must use PascalCase (OrderStatus)
+      - rule: ENUM_VALUE_UPPER_SNAKE_CASE
+        path: acme/BadPkg/BadFile.proto
+        line: 11
+        message: enum value badVal must use UPPER_SNAKE_CASE (BAD_VAL)
+      - rule: ENUM_VALUE_PREFIX
+        path: acme/BadPkg/BadFile.proto
+        line: 11
+        message: enum value badVal must start with ORDER_STATUS_
+      - rule: ENUM_ZERO_VALUE_SUFFIX
+        path: acme/BadPkg/BadFile.proto
+        line: 11
+        message: zero enum value badVal must end with _UNSPECIFIED
+      - rule: MESSAGE_PASCAL_CASE
+        path: acme/BadPkg/BadFile.proto
+        line: 14
+        message: message bad_message must use PascalCase (BadMessage)
+      - rule: FIELD_LOWER_SNAKE_CASE
+        path: acme/BadPkg/BadFile.proto
+        line: 15
+        message: field BadField must use lower_snake_case (bad_field)
+      - rule: ONEOF_LOWER_SNAKE_CASE
+        path: acme/BadPkg/BadFile.proto
+        line: 16
+        message: oneof BadOneof must use lower_snake_case (bad_oneof)
+      - rule: SERVICE_PASCAL_CASE
+        path: acme/BadPkg/BadFile.proto
+        line: 21
+        message: service bad_service must use PascalCase (BadService)
+      - rule: SERVICE_SUFFIX
+        path: acme/BadPkg/BadFile.proto
+        line: 21
+        message: service bad_service must end with Service
+      - rule: RPC_PASCAL_CASE
+        path: acme/BadPkg/BadFile.proto
+        line: 22
+        message: rpc get_item must use PascalCase (GetItem)
+  - name: autofix_non_overlapping_naming_rules
+    rules:
+      - PACKAGE_LOWER_SNAKE_CASE
+      - EXTENSION_LOWER_SNAKE_CASE
+      - ENUM_PASCAL_CASE
+      - ENUM_VALUE_UPPER_SNAKE_CASE
+      - MESSAGE_PASCAL_CASE
+      - FIELD_LOWER_SNAKE_CASE
+      - ONEOF_LOWER_SNAKE_CASE
+      - SERVICE_PASCAL_CASE
+      - RPC_PASCAL_CASE
+    files:
+      acme/v1/item.proto: |
+        edition = "2023";
+        package acme.OrderAPI.v1;
+
+        import "google/protobuf/descriptor.proto";
+
+        extend google.protobuf.FieldOptions {
+          bool SensitiveField = 50001;
+        }
+
+        enum order_status {
+          order_status_unspecified = 0;
+        }
+
+        message order_item {
+          string itemID = 1;
+          oneof PaymentKind {
+            string card_token = 2;
+          }
+        }
+
+        service order_service {
+          rpc get_order(order_item) returns (order_item);
+        }
+    want:
+      - rule: PACKAGE_LOWER_SNAKE_CASE
+        path: acme/v1/item.proto
+        message: package acme.OrderAPI.v1 must use lower_snake_case segments (acme.order_api.v1)
+      - rule: EXTENSION_LOWER_SNAKE_CASE
+        path: acme/v1/item.proto
+        line: 7
+        message: extension SensitiveField must use lower_snake_case (sensitive_field)
+      - rule: ENUM_PASCAL_CASE
+        path: acme/v1/item.proto
+        line: 10
+        message: enum order_status must use PascalCase (OrderStatus)
+      - rule: ENUM_VALUE_UPPER_SNAKE_CASE
+        path: acme/v1/item.proto
+        line: 11
+        message: enum value order_status_unspecified must use UPPER_SNAKE_CASE (ORDER_STATUS_UNSPECIFIED)
+      - rule: MESSAGE_PASCAL_CASE
+        path: acme/v1/item.proto
+        line: 14
+        message: message order_item must use PascalCase (OrderItem)
+      - rule: FIELD_LOWER_SNAKE_CASE
+        path: acme/v1/item.proto
+        line: 15
+        message: field itemID must use lower_snake_case (item_id)
+      - rule: ONEOF_LOWER_SNAKE_CASE
+        path: acme/v1/item.proto
+        line: 16
+        message: oneof PaymentKind must use lower_snake_case (payment_kind)
+      - rule: SERVICE_PASCAL_CASE
+        path: acme/v1/item.proto
+        line: 21
+        message: service order_service must use PascalCase (OrderService)
+      - rule: RPC_PASCAL_CASE
+        path: acme/v1/item.proto
+        line: 22
+        message: rpc get_order must use PascalCase (GetOrder)
+    want_fixed:
+      acme/v1/item.proto: |
+        edition = "2023";
+        package acme.order_api.v1;
+
+        import "google/protobuf/descriptor.proto";
+
+        extend google.protobuf.FieldOptions {
+          bool sensitive_field = 50001;
+        }
+
+        enum OrderStatus {
+          ORDER_STATUS_UNSPECIFIED = 0;
+        }
+
+        message OrderItem {
+          string item_id = 1;
+          oneof payment_kind {
+            string card_token = 2;
+          }
+        }
+
+        service OrderService {
+          rpc GetOrder(order_item) returns (order_item);
+        }
+  - name: autofix_enum_value_prefix
+    rules:
+      - ENUM_VALUE_PREFIX
+    files:
+      acme/v1/status.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum OrderStatus {
+          UNSPECIFIED = 0;
+          order_status_active = 1;
+        }
+    want:
+      - rule: ENUM_VALUE_PREFIX
+        path: acme/v1/status.proto
+        line: 5
+        message: enum value UNSPECIFIED must start with ORDER_STATUS_
+      - rule: ENUM_VALUE_PREFIX
+        path: acme/v1/status.proto
+        line: 6
+        message: enum value order_status_active must start with ORDER_STATUS_
+    want_fixed:
+      acme/v1/status.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum OrderStatus {
+          ORDER_STATUS_UNSPECIFIED = 0;
+          ORDER_STATUS_ACTIVE = 1;
+        }
+  - name: autofix_enum_zero_value_suffix_default_and_trailing_underscore
+    rules:
+      - ENUM_ZERO_VALUE_SUFFIX
+    files:
+      acme/v1/status.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum OrderStatus {
+          ORDER_STATUS_UNKNOWN = 0;
+          ORDER_STATUS_ACTIVE = 1;
+        }
+
+        enum Kind {
+          KIND_ = 0;
+        }
+    want:
+      - rule: ENUM_ZERO_VALUE_SUFFIX
+        path: acme/v1/status.proto
+        line: 5
+        message: zero enum value ORDER_STATUS_UNKNOWN must end with _UNSPECIFIED
+      - rule: ENUM_ZERO_VALUE_SUFFIX
+        path: acme/v1/status.proto
+        line: 10
+        message: zero enum value KIND_ must end with _UNSPECIFIED
+    want_fixed:
+      acme/v1/status.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum OrderStatus {
+          ORDER_STATUS_UNKNOWN_UNSPECIFIED = 0;
+          ORDER_STATUS_ACTIVE = 1;
+        }
+
+        enum Kind {
+          KIND_UNSPECIFIED = 0;
+        }
+  - name: autofix_service_suffix_and_custom_params
+    rules:
+      - ENUM_ZERO_VALUE_SUFFIX
+      - SERVICE_SUFFIX
+    params:
+      ENUM_ZERO_VALUE_SUFFIX:
+        suffix: _NONE
+      SERVICE_SUFFIX:
+        suffix: API
+    files:
+      acme/v1/billing.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum InvoiceState {
+          INVOICE_STATE_NONE = 0;
+        }
+
+        message Ping {}
+
+        service BillingAPI {
+          rpc Check(Ping) returns (Ping);
+        }
+
+        service legacy {
+          rpc CheckLegacy(Ping) returns (Ping);
+        }
+    want:
+      - rule: SERVICE_SUFFIX
+        path: acme/v1/billing.proto
+        line: 14
+        message: service legacy must end with API
+    want_fixed:
+      acme/v1/billing.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum InvoiceState {
+          INVOICE_STATE_NONE = 0;
+        }
+
+        message Ping {}
+
+        service BillingAPI {
+          rpc Check(Ping) returns (Ping);
+        }
+
+        service LegacyAPI {
+          rpc CheckLegacy(Ping) returns (Ping);
+        }
+  - name: autofix_service_suffix_does_not_double_suffix_snake_case
+    rules:
+      - SERVICE_SUFFIX
+    files:
+      acme/v1/svc.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        message Ping {}
+
+        service billing_service {
+          rpc Check(Ping) returns (Ping);
+        }
+    want:
+      - rule: SERVICE_SUFFIX
+        path: acme/v1/svc.proto
+        line: 6
+        message: service billing_service must end with Service
+    want_fixed:
+      acme/v1/svc.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        message Ping {}
+
+        service BillingService {
+          rpc Check(Ping) returns (Ping);
+        }
+  - name: autofix_enum_zero_value_converges_without_conflict_or_double_suffix
+    files:
+      acme/v1/zero.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum OrderStatus {
+          order_status_unspecified = 0;
+        }
+
+        enum Kind {
+          KIND_UNSPECIFIED_ = 0;
+        }
+    want:
+      - rule: ENUM_VALUE_UPPER_SNAKE_CASE
+        path: acme/v1/zero.proto
+        line: 5
+        message: enum value order_status_unspecified must use UPPER_SNAKE_CASE (ORDER_STATUS_UNSPECIFIED)
+      - rule: ENUM_VALUE_PREFIX
+        path: acme/v1/zero.proto
+        line: 5
+        message: enum value order_status_unspecified must start with ORDER_STATUS_
+      - rule: ENUM_ZERO_VALUE_SUFFIX
+        path: acme/v1/zero.proto
+        line: 5
+        message: zero enum value order_status_unspecified must end with _UNSPECIFIED
+      - rule: ENUM_VALUE_UPPER_SNAKE_CASE
+        path: acme/v1/zero.proto
+        line: 9
+        message: enum value KIND_UNSPECIFIED_ must use UPPER_SNAKE_CASE (KIND_UNSPECIFIED)
+      - rule: ENUM_ZERO_VALUE_SUFFIX
+        path: acme/v1/zero.proto
+        line: 9
+        message: zero enum value KIND_UNSPECIFIED_ must end with _UNSPECIFIED
+    want_fixed:
+      acme/v1/zero.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum OrderStatus {
+          ORDER_STATUS_UNSPECIFIED = 0;
+        }
+
+        enum Kind {
+          KIND_UNSPECIFIED = 0;
+        }
+  - name: autofix_enum_zero_value_double_trailing_underscore_single_rule
+    rules:
+      - ENUM_ZERO_VALUE_SUFFIX
+    files:
+      acme/v1/mode.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum Mode {
+          MODE__ = 0;
+        }
+    want:
+      - rule: ENUM_ZERO_VALUE_SUFFIX
+        path: acme/v1/mode.proto
+        line: 5
+        message: zero enum value MODE__ must end with _UNSPECIFIED
+    want_fixed:
+      acme/v1/mode.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        enum Mode {
+          MODE_UNSPECIFIED = 0;
+        }
+  - name: autofix_service_suffix_word_boundary_case_folding
+    rules:
+      - SERVICE_SUFFIX
+    params:
+      SERVICE_SUFFIX:
+        suffix: API
+    files:
+      acme/v1/apis.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        service billing_api {}
+        service OrdersApi {}
+    want:
+      - rule: SERVICE_SUFFIX
+        path: acme/v1/apis.proto
+        line: 4
+        message: service billing_api must end with API
+      - rule: SERVICE_SUFFIX
+        path: acme/v1/apis.proto
+        line: 5
+        message: service OrdersApi must end with API
+    want_fixed:
+      acme/v1/apis.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        service BillingAPI {}
+        service OrdersAPI {}
+  - name: autofix_service_suffix_all_caps_default
+    rules:
+      - SERVICE_SUFFIX
+    files:
+      acme/v1/caps.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        service OrderSERVICE {}
+        service BILLING_SERVICE {}
+    want:
+      - rule: SERVICE_SUFFIX
+        path: acme/v1/caps.proto
+        line: 4
+        message: service OrderSERVICE must end with Service
+      - rule: SERVICE_SUFFIX
+        path: acme/v1/caps.proto
+        line: 5
+        message: service BILLING_SERVICE must end with Service
+    want_fixed:
+      acme/v1/caps.proto: |
+        edition = "2023";
+        package acme.v1;
+
+        service OrderService {}
+        service BILLINGService {}
+  - name: autofix_leaves_unfixable_underscore_and_digit_identifiers_untouched
+    rules:
+      - PACKAGE_LOWER_SNAKE_CASE
+      - MESSAGE_PASCAL_CASE
+      - FIELD_LOWER_SNAKE_CASE
+      - ENUM_PASCAL_CASE
+      - ENUM_VALUE_PREFIX
+      - SERVICE_SUFFIX
+    files:
+      acme/v1/unfixable.proto: |
+        edition = "2023";
+        package acme._1.BadSeg;
+
+        message _ {}
+        message _1 {
+          string _1 = 1;
+          string badField = 2;
+        }
+        enum _2 {
+          FOO = 0;
+        }
+        service _3 {}
+    want:
+      - rule: PACKAGE_LOWER_SNAKE_CASE
+        path: acme/v1/unfixable.proto
+        message: package acme._1.BadSeg must use lower_snake_case segments (acme.1.bad_seg)
+      - rule: MESSAGE_PASCAL_CASE
+        path: acme/v1/unfixable.proto
+        line: 4
+        message: message _ must use PascalCase ()
+      - rule: MESSAGE_PASCAL_CASE
+        path: acme/v1/unfixable.proto
+        line: 5
+        message: message _1 must use PascalCase (1)
+      - rule: FIELD_LOWER_SNAKE_CASE
+        path: acme/v1/unfixable.proto
+        line: 6
+        message: field _1 must use lower_snake_case (1)
+      - rule: FIELD_LOWER_SNAKE_CASE
+        path: acme/v1/unfixable.proto
+        line: 7
+        message: field badField must use lower_snake_case (bad_field)
+      - rule: ENUM_PASCAL_CASE
+        path: acme/v1/unfixable.proto
+        line: 9
+        message: enum _2 must use PascalCase (2)
+      - rule: ENUM_VALUE_PREFIX
+        path: acme/v1/unfixable.proto
+        line: 10
+        message: enum value FOO must start with 2_
+      - rule: SERVICE_SUFFIX
+        path: acme/v1/unfixable.proto
+        line: 12
+        message: service _3 must end with Service
+    want_fixed:
+      acme/v1/unfixable.proto: |
+        edition = "2023";
+        package acme._1.bad_seg;
+
+        message _ {}
+        message _1 {
+          string _1 = 1;
+          string bad_field = 2;
+        }
+        enum _2 {
+          FOO = 0;
+        }
+        service _3 {}
