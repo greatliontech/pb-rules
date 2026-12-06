@@ -41,7 +41,7 @@ root: proto
 lint:
   rulesets:
     - path: github.com/greatliontech/pb-rules
-      version: v0.1.0
+      version: v0.1.1
       alias: pb
   enable:
     - pb:EDITIONS
@@ -56,7 +56,7 @@ breaking:
   against: main
   rulesets:
     - path: github.com/greatliontech/pb-rules
-      version: v0.1.0
+      version: v0.1.1
       alias: pb
   enable:
     - pb:SOURCE
@@ -73,7 +73,7 @@ pb lint --fix
 pb check
 ```
 
-Release tags on this repository are signed keyless with Sigstore `gitsign` in GitHub Actions so consumers can enforce Git tag provenance with `pb dep verify`.
+Release tags starting at `v0.1.1` are signed keyless with Sigstore `gitsign` in offline Rekor mode (embedding the `TransparencyLogEntry` unsigned CMS attribute, OID `1.3.6.1.4.1.57264.3.1`) so consumers can verify Git tag provenance fully offline with `pb dep verify` under `trust.posture: require-provenance`.
 
 ---
 
@@ -250,7 +250,7 @@ Other rulesets can import `pb-rules` in any `*.rules.yaml` file and call any of 
 celEnv: 1
 imports:
   - path: github.com/greatliontech/pb-rules
-    version: v0.1.0
+    version: v0.1.1
     alias: core
 rules:
   - id: FILE_SAME_GO_PACKAGE
