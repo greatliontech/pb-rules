@@ -38,11 +38,9 @@ Pin `github.com/greatliontech/pb-rules` in `pb.yaml` and select the tags that fi
 ```yaml title="pb.yaml"
 module: github.com/acme/orders
 root: proto
+rulesets:
+  pb: github.com/greatliontech/pb-rules@v0.1.1
 lint:
-  rulesets:
-    - path: github.com/greatliontech/pb-rules
-      version: v0.1.1
-      alias: pb
   enable:
     - pb:EDITIONS
     - pb:STRUCTURE
@@ -54,10 +52,6 @@ lint:
       min_edition: "2023"
 breaking:
   against: main
-  rulesets:
-    - path: github.com/greatliontech/pb-rules
-      version: v0.1.1
-      alias: pb
   enable:
     - pb:SOURCE
   params:
