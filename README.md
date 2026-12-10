@@ -107,7 +107,7 @@ Defined in [`lint/style.rules.yaml`](lint/style.rules.yaml).
 | `PACKAGE_LOWER_SNAKE_CASE` | `package` | Yes\* | — | Dot-separated package segments use `lower_snake_case` |
 | `FILE_LOWER_SNAKE_CASE` | `file` | No | — | Basenames use `lower_snake_case.proto` (requires renaming file on disk) |
 
-\* For `target: package`, `pb lint --fix` patches the first file of the package per invocation; single-file packages fix in one pass, and multi-file packages converge by re-running `pb lint --fix`. Note that identifier fixes update the declaration site only (references inside the schema are not renamed automatically).
+\* For `target: package`, `pb lint --fix` patches the first file of the package per invocation. Single-file packages fix in one pass, and multi-file packages converge by re-running `pb lint --fix`. Note that identifier fixes update the declaration site only (references inside the schema are not renamed automatically).
 
 ### `STRUCTURE` (15 rules)
 
@@ -153,7 +153,7 @@ Defined in [`lint/editions.rules.yaml`](lint/editions.rules.yaml).
 | Rule ID | Target | `--fix` | Parameters (default) | Description |
 | :--- | :--- | :---: | :--- | :--- |
 | `SYNTAX_SPECIFIED` | `file` | No | — | Files explicitly declare an `edition` or `syntax` |
-| `EDITION_REQUIRED` | `file` | No | `min_edition: string` (`"2023"`) | Files use Protobuf Editions at or above `min_edition` (`"2023"`, `"2024"`, or `"2026"`; unknown values fail closed) |
+| `EDITION_REQUIRED` | `file` | No | `min_edition: string` (`"2023"`) | Files use Protobuf Editions at or above `min_edition` (`"2023"`, `"2024"`, or `"2026"`). Unknown values fail closed. |
 | `FIELD_NO_LEGACY_REQUIRED` | `field` | No | — | Fields do not resolve `field_presence = LEGACY_REQUIRED` (`proto2` `required`) |
 | `FIELD_NO_DELIMITED_ENCODING` | `field` | No | — | Non-map message fields do not resolve `message_encoding = DELIMITED` (`proto2` groups) |
 | `ENUM_OPEN` | `enum` | No | — | Enums resolve `enum_type = OPEN` for forward compatibility |
@@ -284,4 +284,4 @@ pb test             # execute all rule fixture suites
 
 ## License
 
-Licensed under the **Apache License 2.0** — see [LICENSE](LICENSE).
+Licensed under the **Apache License 2.0**. See [LICENSE](LICENSE).
